@@ -1,12 +1,30 @@
-# ⭐ StarNodes Model Converter v1.8.1
+# ⭐ StarNodes Model Converter v1.8.2
 
 **Quantize, convert, split and inspect diffusion models — inside ComfyUI.**
 
-Profiles for 45 model families, formats from FP32 down to 4-bit, an analyzer that tells you
+Profiles for 46 model families, formats from FP32 down to 4-bit, an analyzer that tells you
 exactly what ended up in the file, and tools to take an all-in-one checkpoint apart or put one
 back together.
 
 ---
+
+## 🎉 v1.8.2 — Kandinsky ImageSR 2.0 profile
+
+Kandinsky ImageSR 2.0 is kandinskylab's one-step super-resolution DiT: a single 4.5 B Kandinsky 5
+transformer that does ×1 (native-size enhancement), ×2 and ×4, working in FLUX VAE latents with its
+text conditioning pre-baked — 50 visual blocks, width 2560, 128-channel heads, 2×2 patches. The new
+**KandinskyImageSR** profile quantizes the six per-block projections (`self_attention.to_query`,
+`to_key`, `to_value`, `out_layer`, `feed_forward.in_layer`, `out_layer`) and keeps the rest as the
+release ships it: the per-timestep baked tables (`visual_modulation_table`, `xattn_bias_table`),
+`time_embed_table`, the patch embedding, the final `out_layer`, every bias and the q/k RMSNorms.
+7.42 GB BF16 → **3.76 GB** at `int8_convrot` (300 int8 tensors, 0.0089 mean relative weight error),
+verified against an independent conversion of the 28 Nov 2026 release: same tensor set, qdata within
+1 LSB, scales within 0.39 %, and the converted model renders ×1 at **56.88 dB** against the reference
+output.
+
+One trap is written into the profile's `_note`: match the final layer as `out_layer.out_layer`. A bare
+`out_layer` would also blacklist each block's `self_attention.out_layer`, which **is** quantized — the
+file would load and quietly leave 200 attention projections unquantized.
 
 ## 🎉 v1.8 — BRIA RMBG-3.0 profile
 
@@ -259,12 +277,13 @@ NVFP4 and some in INT4 within one file. `target_quant_format` accepts `NVFP4`, `
 
 ## Supported models
 
-48 profiles ship in `models.json`:
+49 profiles ship in `models.json`:
 
 - **Flux**: Flux1 / Flux2, Flux 2 Tight, Flux 3 Klein, Flux 3 Klein MaxQ
 - **Qwen**: Qwen-Image, Qwen-Image W4A8, Qwen-Image-2.1, Qwen-Image-2.1 MaxQ
 - **Z-Image**: Z-Image, Z-Image MaxQ
 - **Krea**: Krea-2 · **Wan**: Wan (All Versions) · **LTX**: LTX-Video, LTX-2.5, `ltx25_gemma4_te`, `ltx25_vae`
+- **Kandinsky**: ImageSR 2.0 (one-step ×1/×2/×4 SR; the baked per-timestep tables stay FP32)
 - **MiniMax-H3**: `minimax_h3`, `minimax_h3_ref_nvfp4_fp8`, `minimax_h3_ref_nvfp4_int8convrot`,
   `minimax_h3_int4_tensorwise_experimental`, `minimax_h3_int8convrot_int4fc2`,
   `minimax_h3_int8convrot_int4mlp`, `minimax_h3_te`, `minimax_h3_vae`, plus **P-H3-Image**
