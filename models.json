@@ -21,6 +21,33 @@
     "preserve_extended_metadata": false
   },
   "models": {
+    "KandinskyImageSR": {
+      "_note": "Kandinsky ImageSR 2.0 - one-step x1/x2/x4 super-resolution (Kandinsky 5 DiT: 50 visual blocks, width 2560, 128-channel heads, 2x2 patches, FLUX VAE latents, no text tower). Derived from a verified int8_convrot conversion of the 28 Nov 2026 release: the six per-block projections of visual_transformer_blocks quantize to 300 int8 tensors at 0.0089 mean relative weight error (7.42 GB bf16 -> 3.76 GB int8). The per-timestep baked tables (visual_modulation_table, xattn_bias_table), time_embed_table, the patch embedding, the final out_layer, every bias and the q/k RMSNorms stay float32/bf16 - they are what makes x1 possible and quantizing them loses the model. Match the final layer as 'out_layer.out_layer': a bare 'out_layer' would also blacklist each block's self_attention.out_layer, which IS quantized. End-to-end check: the converted file renders x1 at 56.88 dB against the reference conversion (mean |diff| 0.13).",
+      "blacklist": [
+        "bias",
+        "norm",
+        "modulation",
+        "xattn_bias",
+        "time_embed_table",
+        "visual_embeddings",
+        "out_layer.out_layer"
+      ],
+      "fp8_layers": [],
+      "force_int8_layers": [],
+      "awq_prescale_layers": [],
+      "pruned_extra_blacklist": [],
+      "int8_convrot_layers": [],
+      "int4_convrot_layers": [],
+      "keep_fp32": [
+        "time_embed_table",
+        "xattn_bias",
+        "visual_modulation"
+      ],
+      "keep_fp16": [],
+      "awq_w4a16_layers": [],
+      "nvfp4_group_size": null,
+      "preserve_extended_metadata": false
+    },
     "YuE2": {
       "_note": "YuE2 3B MoT (AR text_encoders + NAR diffusion_model). Reverse-engineered from yue2_3b_int8_convrot.safetensors: norms, biases, latent position embedding, and vae2llm (VAE-latent-in projection) stay unquantized; qkv_proj/o_proj/mlp gate_up_proj/down_proj, time_embedder, llm2vae, embed_tokens and lm_head are quantized. The VAE (vae.*) is plain FP16 in the reference file, so it's excluded here too.",
       "blacklist": [
