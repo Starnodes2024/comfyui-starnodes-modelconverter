@@ -641,6 +641,24 @@
         "embed_tokens",
         "lm_head",
         "visual."
+      ],
+      "variants": [
+        {
+          "_note": "qwen3vl-4b text encoder (Comfy-Org/Krea-2 and briaai/RMBG-3.0-Comfy ship one canonical int8 file): the official layout is 253 device tensors - embed_tokens + 36 x 7 language linears - with the whole vision tower (visual.blocks.*, deepstack_merger_list.*) left in BF16. Applying the generic policy above would pin visual. to int8_convrot and produce a 355-tensor / 4.17 GiB file with no official counterpart, so this variant blacklists visual. and keeps only the embedding pins.",
+          "when_has": [
+            "visual.deepstack_merger_list."
+          ],
+          "when_missing": [
+            "linear_attn."
+          ],
+          "blacklist_add": [
+            "visual."
+          ],
+          "int8_convrot_layers": [
+            "embed_tokens",
+            "lm_head"
+          ]
+        }
       ]
     },
     "Text-Encoder HQ": {

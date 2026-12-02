@@ -325,9 +325,69 @@ def load_model_configs():
         return json.load(f)
 
 
-def get_profile(configs, model_type):
+_VARIANT_META_FIELDS = ("_note", "when_has", "when_missing", "variants")
+
+
+def _variant_matches(variant, tensor_keys):
+    """True when every ``when_has`` marker appears inside some tensor name and no
+    ``when_missing`` marker does. A variant with neither matches nothing."""
+    has = variant.get("when_has") or []
+    missing = variant.get("when_missing") or []
+    if has and not all(any(marker in key for key in tensor_keys) for marker in has):
+        return False
+    if missing and any(any(marker in key for key in tensor_keys) for marker in missing):
+        return False
+    return bool(has or missing)
+
+
+def _apply_variant(profile, variant, default):
+    """Overlay a variant on its base profile.
+
+    ``<field>`` replaces the base value, ``<field>_add`` appends to it. Meta keys
+    (``_note``, ``when_*``, ``variants``) never reach the profile.
+    """
+    merged = dict(profile)
+    for field, value in variant.items():
+        if field in _VARIANT_META_FIELDS:
+            continue
+        if field.endswith("_add"):
+            target = field[:-4]
+            base = list(merged.get(target, default.get(target, [])))
+            for entry in value:
+                if entry not in base:
+                    base.append(entry)
+            merged[target] = base
+        else:
+            merged[field] = value
+    return merged
+
+
+def _pick_variant(profile, tensor_keys):
+    keys = tuple(tensor_keys or ())
+    if not keys:
+        return None
+    for variant in profile.get("variants") or []:
+        if _variant_matches(variant, keys):
+            return variant
+    return None
+
+
+def profile_variant_note(configs, model_type, tensor_keys):
+    """Description of the variant that applies to these tensor keys, if any."""
+    profile = configs["models"].get(model_type, configs["default"])
+    variant = _pick_variant(profile, tensor_keys)
+    if variant is None:
+        return None
+    return variant.get("_note") or "unnamed variant"
+
+
+def get_profile(configs, model_type, tensor_keys=None):
     default = configs["default"]
     profile = configs["models"].get(model_type, default)
+
+    variant = _pick_variant(profile, tensor_keys)
+    if variant is not None:
+        profile = _apply_variant(profile, variant, default)
 
     return (
         profile.get("blacklist", default.get("blacklist", [])),
@@ -2119,6 +2179,53 @@ class StarUltimateModelConverter:
 
         input_format = detect_input_format(sd, orig_meta)
         sd = dequantize_input(sd, orig_meta)
+
+        # Profile variants: one dropdown entry can apply a different policy to a
+        # family of checkpoints by matching markers in the tensor names (see the
+        # "variants" key in models.json). Resolved here because the state dict is
+        # the first point where the tensor names are known. When nothing matches
+        # the profile is left untouched, so existing conversions are unchanged.
+        tensor_keys = tuple(sd.keys())
+        _applied_variants = []
+        for _profile_name in sorted({model_type, "Text-Encoder"}):
+            _note = profile_variant_note(configs, _profile_name, tensor_keys)
+            if _note:
+                _applied_variants.append((_profile_name, _note))
+        if _applied_variants:
+            for _profile_name, _note in _applied_variants:
+                print(f"🧬 Profile '{_profile_name}' + variant: {_note}")
+            (
+                blacklist,
+                fp8_layers,
+                preserve_extended,
+                force_int8_layers,
+                awq_prescale_layers,
+                pruned_extra_blacklist,
+                int8_convrot_layers,
+                int4_convrot_layers,
+                keep_fp32,
+                keep_fp16,
+                w4a8_blacklist,
+                w4a8_keep_fp32,
+                w4a8_keep_fp16,
+                awq_w4a16_layers,
+            ) = get_profile(configs, model_type, tensor_keys)
+            (
+                te_blacklist,
+                te_fp8_layers,
+                _,
+                te_force_int8_layers,
+                te_awq_prescale_layers,
+                te_pruned_extra_blacklist,
+                te_int8_convrot_layers,
+                te_int4_convrot_layers,
+                te_keep_fp32,
+                te_keep_fp16,
+                te_w4a8_blacklist,
+                te_w4a8_keep_fp32,
+                te_w4a8_keep_fp16,
+                te_awq_w4a16_layers,
+            ) = get_profile(configs, "Text-Encoder", tensor_keys)
 
         if is_gguf:
             gguf_blacklist, gguf_keep_fp32, gguf_keep_fp16 = blacklist, keep_fp32, keep_fp16

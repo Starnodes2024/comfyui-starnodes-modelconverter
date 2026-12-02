@@ -1,10 +1,26 @@
-# ⭐ StarNodes Model Converter v1.8.2
+# ⭐ StarNodes Model Converter v1.9
 
 **Quantize, convert, split and inspect diffusion models — inside ComfyUI.**
 
 Profiles for 46 model families, formats from FP32 down to 4-bit, an analyzer that tells you
 exactly what ended up in the file, and tools to take an all-in-one checkpoint apart or put one
 back together.
+
+---
+
+## 🎉 v1.9 — Profile variants: one profile, model-aware policy
+
+A profile can now carry a `variants` list. The converter matches the markers in
+`when_has` / `when_missing` against the tensor names of the file it is about to convert and
+overlays the first matching variant onto the base profile — so a single dropdown entry can serve
+a whole model family without a second profile entry.
+
+The first user is the text-encoder entry. Comfy-Org ships one canonical `qwen3vl_4b_int8_convrot`
+(Krea-2 and RMBG-3.0-Comfy point at the same blob) with the entire vision tower in BF16 — 253
+device tensors, `embed_tokens` + 36 × 7 language linears. The generic Text-Encoder policy,
+reverse-engineered from Comfy-Org's qwen3.5_9b file, pins `visual.` to `int8_convrot` and
+therefore produced 355 tensors in 4.17 GiB with no official counterpart. `qwen3vl-4b` checkpoints
+now take a variant that blacklists `visual.`, while the 9B policy is left exactly as it was.
 
 ---
 
@@ -215,6 +231,34 @@ folder holding two different models is refused instead of silently producing a b
 `w5a8_convrot_pruned`, `w6a8_convrot_pruned` and `w8a16_convrot_pruned` apply the profile's extra
 "pruned model" blacklist.
 
+### Profile variants
+
+A profile in `models.json` may add a `variants` list; each variant is matched against the tensor
+names of the source checkpoint. Markers are plain substrings, so one rule covers a whole family:
+
+| key | meaning |
+|---|---|
+| `when_has` | every marker must appear inside some tensor name |
+| `when_missing` | no marker may appear |
+| `_note` | printed as `🧬 Profile '<name>' + variant: <note>` when it matches |
+| `<field>` | replaces the base value (`int8_convrot_layers`, `keep_fp16`, …) |
+| `<field>_add` | appends to the base list (`blacklist_add`, `keep_fp32_add`, …) |
+
+Variants are resolved after the state dict is read, and only when a marker matches — profiles
+without `variants` behave exactly as before. The shipped qwen3vl-4b text-encoder rule:
+
+```json
+"variants": [
+  {
+    "_note": "qwen3vl-4b: the official int8 file leaves the vision tower in BF16",
+    "when_has": ["visual.deepstack_merger_list."],
+    "when_missing": ["linear_attn."],
+    "blacklist_add": ["visual."],
+    "int8_convrot_layers": ["embed_tokens", "lm_head"]
+  }
+]
+```
+
 ### Output
 
 Saved beside the source with the format appended, existing precision suffixes stripped:
@@ -392,6 +436,16 @@ MIT — see [LICENSE](LICENSE). Respect the licenses of the models you convert.
 ---
 
 ## Changelog
+
+### v1.9 (2026-12-02)
+- 🆕 **Profile variants** — a profile can branch on tensor-name markers
+  (`when_has` / `when_missing`) and overlay its rules with `<field>` / `<field>_add`, so one
+  dropdown entry serves a whole family. Resolved only when a marker matches; every existing
+  profile converts exactly as before.
+- 🆕 **qwen3vl-4b text-encoder variant** — reproduces the official
+  `qwen3vl_4b_int8_convrot` layout from `qwen3vl_4b_bf16`: 253 int8 tensors with the vision
+  tower in BF16, 4.52 GiB, instead of the 355-tensor / 4.17 GiB layout the qwen3.5_9b-derived
+  policy produced.
 
 ### v1.8.1 (2026-11-24)
 - 🆕 **W3A8 / W5A8 ConvRot** — 3-bit and 5-bit targets for the smallest files. Needs
