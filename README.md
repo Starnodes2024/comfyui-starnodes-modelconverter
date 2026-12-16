@@ -1,10 +1,26 @@
-# ⭐ StarNodes Model Converter v1.9.1
+# ⭐ StarNodes Model Converter v1.9.2
 
 **Quantize, convert, split and inspect diffusion models — inside ComfyUI.**
 
-Profiles for 50 model families, formats from FP32 down to 4-bit, an analyzer that tells you
+Profiles for 51 model families, formats from FP32 down to 4-bit, an analyzer that tells you
 exactly what ended up in the file, and tools to take an all-in-one checkpoint apart or put one
 back together.
+
+---
+
+## 🎉 v1.9.2 — Bonsai Image 4B profile
+
+Bonsai Image Ternary 4B is Prism ML's 1.58-bit ternary release of FLUX.2 Klein 4B (gemlite INT2).
+The new **Bonsai Image 4B** profile targets the ComfyUI single-file bf16 dequant
+(`bonsai_4b.safetensors`, 153 tensors): exactly **70** linear weights quantize — per double block
+`img_attn.qkv`, `img_attn.proj`, `img_mlp.0`, `img_mlp.2`, `txt_mlp.0`, `txt_mlp.2` (30) and per
+single block `linear1`, `linear2` (40) — while the other **83** stay BF16: `txt_attn` qkv/proj,
+all QK norms, the img/txt/time embedders, the modulation streams, `final_layer` and the four
+zero biases. That holds for `int8_convrot`, `w6a8_convrot` and `nvfp4`.
+
+Measured on a 16 GB RX 7800 XT (ComfyUI 0.49.0, ROCm): 7.22 GiB bf16 → **3.97 GiB** `int8_convrot`
+(PSNR 34.04 dB vs bf16, seed 42, Flux2Scheduler), **3.36 GiB** `w6a8_convrot` (31.90 dB) and
+**2.54 GiB** `nvfp4` (28.63 dB). Weights: `aksugator/bonsai-image-ternary-4B-comfyui`.
 
 ---
 
@@ -211,7 +227,7 @@ short, convert on `cpu` — slower, same result.
 | `checkpoint` | File from `models/checkpoints` (Checkpoint / AIO modes) |
 | `text_encoder` | File from `models/text_encoders` (Text-Encoder mode) |
 | `vae` | File from `models/vae` (VAE mode) |
-| `model_type` | Architecture profile — 50 available, see [Supported models](#supported-models) |
+| `model_type` | Architecture profile — 51 available, see [Supported models](#supported-models) |
 | `target_format` | See [Target formats](#target-formats) |
 | `device` | `cuda` (fast) or `cpu` (works with any VRAM budget) |
 | `custom_path` | *(optional)* File, shard folder or HF snapshot dir, used with `mode` = Custom Path. Must be inside a ComfyUI model folder (path-traversal guard) |
@@ -352,9 +368,10 @@ NVFP4 and some in INT4 within one file. `target_quant_format` accepts `NVFP4`, `
 
 ## Supported models
 
-50 profiles ship in `models.json`:
+51 profiles ship in `models.json`:
 
 - **Flux**: Flux1 / Flux2, Flux 2 Tight, Flux 3 Klein, Flux 3 Klein MaxQ
+- **Bonsai**: Bonsai Image 4B (Prism ML's ternary FLUX.2 Klein 4B single-file; 70 linears quantized, 83 BF16)
 - **Qwen**: Qwen-Image, Qwen-Image W4A8, Qwen-Image-2.1, Qwen-Image-2.1 MaxQ
 - **Z-Image**: Z-Image, Z-Image MaxQ
 - **Krea**: Krea-2 · **Wan**: Wan (All Versions) · **LTX**: LTX-Video, LTX-2.5, `ltx25_gemma4_te`, `ltx25_vae`
@@ -467,6 +484,9 @@ MIT — see [LICENSE](LICENSE). Respect the licenses of the models you convert.
 ---
 
 ## Changelog
+
+### v1.9.2 (2026-12-16)
+- 🆕 **Bonsai Image 4B profile** — Prism ML's ternary FLUX.2 Klein 4B single-file (`bonsai_4b.safetensors`, 153 tensors): 70 linears quantize (double blocks img_attn.qkv/proj, img_mlp.0/2, txt_mlp.0/2 = 30; single blocks linear1/2 = 40), 83 stay BF16. Verified int8_convrot 3.97 GiB (PSNR 34.04 dB), w6a8_convrot 3.36 GiB (31.90 dB), nvfp4 2.54 GiB (28.63 dB) on ROCm / ComfyUI 0.49.0.
 
 ### v1.9.1 (2026-12-09)
 - 🆕 **Ideogram 4.6 profile** — reproduces the official `ideogram_4.6_int8_convrot` layout from the

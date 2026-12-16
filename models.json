@@ -226,6 +226,28 @@
       "w4a8_keep_fp32": [],
       "w4a8_keep_fp16": []
     },
+    "Bonsai Image 4B": {
+      "_note": "Bonsai Image Ternary 4B (Prism ML) - FLUX.2 Klein 4B ternary gemlite pack, dequantized to the comfy single-file bf16 (153 tensors, bonsai_4b.safetensors). Verified on int8_convrot, w6a8_convrot and nvfp4: 70 linears quantize - double_blocks.N img_attn.qkv/proj, img_mlp.0/2, txt_mlp.0/2 (30) and single_blocks.N linear1/2 (40); 83 tensors stay BF16: txt_attn qkv/proj, QK norms, img_in/txt_in/time_in, modulation streams, final_layer and the four zero biases. The w4a8 blacklist is empty on purpose (same as Flux 2 Tight) so w6a8 also quantizes the MLPs.",
+      "blacklist": [
+        "bias",
+        "txt_attn",
+        "img_in",
+        "txt_in",
+        "time_in",
+        "vector_in",
+        "guidance_in",
+        "final_layer",
+        "class_embedding",
+        "single_stream_modulation",
+        "double_stream_modulation_img",
+        "double_stream_modulation_txt"
+      ],
+      "fp8_layers": [],
+      "preserve_extended_metadata": false,
+      "w4a8_blacklist": [],
+      "w4a8_keep_fp32": [],
+      "w4a8_keep_fp16": []
+    },
     "Flux 3 Klein": {
       "_note": "Flux 3 Klein (5.5B). Architecturally distinct from Flux 1/2. Protects emb_in (patch embedder), early_stream_modulations, and standard Flux sensitive layers. For W4A8, keeps mlp_in/mlp_out in FP16 to preserve fidelity.",
       "blacklist": [
